@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relance — suivi de candidatures</title>
+<meta name="theme-color" content="#0F6E6E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Relance">
+<style>
+:root{
+  --bg:#F5F7FA; --surface:#FFFFFF; --ink:#16213A; --muted:#5B6783; --line:#DCE1EB;
+  --accent:#0F6E6E; --accent-ink:#FFFFFF; --warn:#B45309; --warn-bg:#FEF1DC;
+  --ok:#166534; --ok-bg:#DDF3E4; --no:#7F1D1D; --no-bg:#F9E0E0; --info:#1D4ED8; --info-bg:#E1EAFD;
+  --grey-bg:#E9ECF2;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme:dark;
+    --bg:#0F1626; --surface:#18213A; --ink:#E8ECF6; --muted:#9AA6C2; --line:#2A3556;
+    --accent:#3FB8B0; --accent-ink:#0B1220; --warn:#F4B860; --warn-bg:#3A2A10;
+    --ok:#7FD39A; --ok-bg:#12301E; --no:#F29A9A; --no-bg:#3A1717; --info:#8DB0FF; --info-bg:#1A2850;
+    --grey-bg:#222C48;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Avenir Next","Segoe UI",system-ui,sans-serif;line-height:1.45}
+main{max-width:720px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:1.6rem;margin:0 0 4px;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0 0 18px;font-size:.95rem}
+.todo{background:var(--warn-bg);border:1px solid var(--warn);color:var(--ink);border-radius:10px;padding:12px 14px;margin-bottom:16px}
+.todo strong{color:var(--warn)}
+.todo ul{margin:6px 0 0;padding-left:18px}
+.todo button{margin-left:6px}
+.stats{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px}
+.chip{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 13px;font:inherit;font-size:.9rem;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.chip b{font-variant-numeric:tabular-nums}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.card h3{margin:0;font-size:1.05rem}
+.meta{color:var(--muted);font-size:.88rem;margin-top:2px}
+.badge{display:inline-block;border-radius:6px;padding:2px 8px;font-size:.8rem;font-weight:600;white-space:nowrap}
+.s-A-envoyer{background:var(--grey-bg);color:var(--muted)}
+.s-Envoyée{background:var(--info-bg);color:var(--info)}
+.s-Relancée{background:var(--warn-bg);color:var(--warn)}
+.s-Entretien{background:var(--ok-bg);color:var(--ok)}
+.s-Acceptée{background:var(--ok-bg);color:var(--ok)}
+.s-Refusée{background:var(--no-bg);color:var(--no)}
+.late{color:var(--warn);font-weight:600}
+.notes{margin:8px 0 0;font-size:.92rem;white-space:pre-wrap}
+.actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
+select,input,textarea,button{font:inherit;color:var(--ink)}
+select,input,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px}
+.actions select{width:auto}
+button{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+button.link{border:none;background:none;color:var(--muted);text-decoration:underline;padding:8px 4px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.fab{position:fixed;right:16px;bottom:16px;box-shadow:0 4px 14px rgba(0,0,0,.25);padding:12px 18px;border-radius:999px}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);width:min(520px,calc(100% - 24px));padding:18px}
+dialog::backdrop{background:rgba(10,15,30,.55)}
+label{display:block;font-size:.88rem;font-weight:600;margin:10px 0 4px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.empty{text-align:center;color:var(--muted);padding:36px 12px;border:1px dashed var(--line);border-radius:10px}
+.toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+  <h1>Relance</h1>
+  <p class="sub">Suis tes candidatures et ne rate plus une relance.</p>
+  <div id="todo"></div>
+  <div class="stats" id="filters" role="group" aria-label="Filtrer par statut"></div>
+  <div id="list"></div>
+</main>
+<button class="primary fab" id="add">+ Ajouter</button>
+
+<dialog id="dlg">
+  <form method="dialog" id="form">
+    <h2 id="dlgTitle" style="margin:0 0 4px;font-size:1.2rem">Nouvelle candidature</h2>
+    <label for="company">Entreprise</label>
+    <input id="company" required>
+    <label for="role">Poste</label>
+    <input id="role" placeholder="Ex. Technicien systèmes et réseaux" required>
+    <div class="two">
+      <div><label for="type">Type</label>
+        <select id="type"><option>Alternance</option><option>Stage</option><option>Emploi</option></select></div>
+      <div><label for="status">Statut</label><select id="status"></select></div>
+    </div>
+    <div class="two">
+      <div><label for="sent">Date d'envoi</label><input type="date" id="sent"></div>
+      <div><label for="delay">Relancer après (jours)</label><input type="number" id="delay" min="1" value="10"></div>
+    </div>
+    <label for="contact">Contact ou lien</label>
+    <input id="contact" placeholder="Email, LinkedIn ou URL de l'offre">
+    <label for="notes">Notes</label>
+    <textarea id="notes" rows="3"></textarea>
+    <div class="actions" style="justify-content:flex-end;margin-top:14px">
+      <button type="button" id="cancel">Annuler</button>
+      <button type="submit" class="primary" id="save">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const STATUSES = ["À envoyer","Envoyée","Relancée","Entretien","Acceptée","Refusée"];
+const KEY = "relance:items";
+let items = [], filter = "Toutes", editId = null, canSave = true;
+
+const $ = id => document.getElementById(id);
+const today = () => new Date().toISOString().slice(0,10);
+const addDays = (d,n) => { const x = new Date(d+"T12:00:00"); x.setDate(x.getDate()+n); return x.toISOString().slice(0,10); };
+const fmt = d => d ? new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"short"}) : "";
+const cls = s => "s-" + s.replace(/\s/g,"-");
+const esc = s => (s||"").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    items = raw ? JSON.parse(raw) : [];
+  }catch(e){
+    items = [];
+    canSave = false;
+    toast("Lecture impossible : sauvegarde désactivée");
+  }
+  render();
+}
+function persist(){
+  if(!canSave) return;
+  try{ localStorage.setItem(KEY, JSON.stringify(items)); }
+  catch(e){ console.error(e); toast("Sauvegarde échouée"); }
+}
+function toast(msg){
+  const t = document.createElement("div"); t.className="toast"; t.textContent=msg;
+  document.body.appendChild(t); setTimeout(()=>t.remove(),2200);
+}
+
+// Relance due : statut Envoyée/Relancée et date de relance dépassée
+function dueDate(it){
+  if(!it.sent || !["Envoyée","Relancée"].includes(it.status)) return null;
+  return addDays(it.lastAction || it.sent, Number(it.delay)||10);
+}
+const isLate = it => { const d = dueDate(it); return d && d <= today(); };
+
+function render(){
+  // À relancer
+  const late = items.filter(isLate);
+  $("todo").innerHTML = late.length ? `<div class="todo"><strong>${late.length} à relancer</strong><ul>${
+    late.map(i=>`<li>${esc(i.company)} — ${esc(i.role)} <button data-relance="${i.id}">Relancée aujourd'hui</button></li>`).join("")
+  }</ul></div>` : "";
+
+  // Filtres
+  const counts = s => s==="Toutes" ? items.length : items.filter(i=>i.status===s).length;
+  $("filters").innerHTML = ["Toutes",...STATUSES].map(s =>
+    `<button class="chip" data-f="${s}" aria-pressed="${filter===s}">${s} <b>${counts(s)}</b></button>`).join("");
+
+  // Liste
+  const shown = items.filter(i => filter==="Toutes" || i.status===filter)
+    .sort((a,b)=> (isLate(b)-isLate(a)) || (b.sent||"").localeCompare(a.sent||""));
+  $("list").innerHTML = shown.length ? shown.map(card).join("") :
+    `<div class="empty">${items.length ? "Aucune candidature avec ce statut." : "Aucune candidature pour l'instant. Appuie sur « Ajouter » pour commencer."}</div>`;
+}
+function card(i){
+  const d = dueDate(i);
+  const rel = d ? `<div class="meta ${isLate(i)?"late":""}">${isLate(i)?"Relance à faire depuis le ":"Relance prévue le "}${fmt(d)}</div>` : "";
+  const link = i.contact ? (/^https?:/.test(i.contact) ? `<a href="${esc(i.contact)}" target="_blank" rel="noopener">Ouvrir le lien</a>` : esc(i.contact)) : "";
+  return `<article class="card">
+    <div class="row"><div><h3>${esc(i.company)}</h3><div class="meta">${esc(i.role)} · ${esc(i.type)}${i.sent?" · envoyée le "+fmt(i.sent):""}</div></div>
+    <span class="badge ${cls(i.status)}">${i.status}</span></div>
+    ${rel}${link?`<div class="meta">${link}</div>`:""}
+    ${i.notes?`<p class="notes">${esc(i.notes)}</p>`:""}
+    <div class="actions">
+      <select data-st="${i.id}" aria-label="Changer le statut">${STATUSES.map(s=>`<option ${s===i.status?"selected":""}>${s}</option>`).join("")}</select>
+      <button data-edit="${i.id}">Modifier</button>
+      <button class="link" data-del="${i.id}">Supprimer</button>
+    </div></article>`;
+}
+
+// Événements
+document.addEventListener("click", e=>{
+  const t = e.target;
+  if(t.dataset.f){ filter=t.dataset.f; render(); }
+  if(t.dataset.relance){ const i=items.find(x=>x.id===t.dataset.relance); i.status="Relancée"; i.lastAction=today(); persist(); render(); toast("Relance enregistrée"); }
+  if(t.dataset.del && confirm("Supprimer cette candidature ?")){ items=items.filter(x=>x.id!==t.dataset.del); persist(); render(); }
+  if(t.dataset.edit) openForm(t.dataset.edit);
+});
+document.addEventListener("change", e=>{
+  if(e.target.dataset.st){
+    const i=items.find(x=>x.id===e.target.dataset.st);
+    i.status=e.target.value;
+    if(["Envoyée","Relancée"].includes(i.status)){ i.lastAction=today(); if(!i.sent) i.sent=today(); }
+    persist(); render();
+  }
+});
+$("add").onclick = () => openForm(null);
+$("cancel").onclick = () => $("dlg").close();
+$("status").innerHTML = STATUSES.map(s=>`<option>${s}</option>`).join("");
+
+function openForm(id){
+  editId = id;
+  const i = id ? items.find(x=>x.id===id) : {company:"",role:"",type:"Alternance",status:"À envoyer",sent:"",delay:10,contact:"",notes:""};
+  $("dlgTitle").textContent = id ? "Modifier la candidature" : "Nouvelle candidature";
+  ["company","role","type","status","sent","delay","contact","notes"].forEach(k => $(k).value = i[k] ?? "");
+  $("dlg").showModal();
+}
+$("form").addEventListener("submit", e=>{
+  const data = {};
+  ["company","role","type","status","sent","delay","contact","notes"].forEach(k => data[k] = $(k).value.trim());
+  if(["Envoyée","Relancée"].includes(data.status) && !data.sent) data.sent = today();
+  if(editId){ Object.assign(items.find(x=>x.id===editId), data); }
+  else { items.unshift({id:String(Date.now()), lastAction:data.sent||"", ...data}); }
+  persist(); render();
+});
+load();
+if("serviceWorker" in navigator){
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js"));
+}
+</script>
+</body>
+</html>
